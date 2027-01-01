@@ -31,17 +31,18 @@ h1{font-size:20px}.mo{display:flex;align-items:center;gap:4px}.mo button{backgro
 .big{font-size:clamp(38px,10vw,56px);font-weight:700;margin:14px 0 2px}
 .io{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}.io b{display:block;font-size:21px}
 .jauge{height:10px;background:#ffffff3d;border-radius:5px;overflow:hidden;margin-top:14px}.jauge i{display:block;height:100%;width:0;background:#fff}
-nav{border-bottom:1px solid var(--line)}nav .w{display:flex;gap:4px}
-nav button{background:none;border-radius:0;border-bottom:3px solid transparent;color:var(--mut);padding:0 12px;min-height:52px}
+nav{border-bottom:1px solid var(--line)}nav .w{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between}@media(min-width:700px){nav .w{justify-content:start;gap:10px}}
+nav button{background:none;border-radius:0;border-bottom:3px solid transparent;color:var(--mut);padding:0 8px;min-height:56px;font-size:15px;line-height:1.2}
 nav [aria-selected=true]{color:var(--co);border-color:var(--co)}
 </style>
 <header><div class="w">
 <div class="top"><h1>Mes comptes</h1><div class="mo"><button id="prev" aria-label="Mois précédent">‹</button><span id="mois"></span><button id="next" aria-label="Mois suivant">›</button></div></div>
-<div class="big num" id="solde">–</div><div>sur les comptes courants aujourd'hui</div>
+<div class="big num" id="solde">–</div><div>au total sur tous les comptes</div>
+<div class="io"><div>Comptes courants<b class="num" id="tc">–</b></div><div>Épargne<b class="num" id="te">–</b></div></div>
 <div class="io"><div>Entrées du mois<b class="num" id="tin">–</b></div><div>Dépenses du mois<b class="num" id="tout">–</b></div></div>
 <div class="jauge"><i id="jg"></i></div><div id="reste" style="margin-top:6px"></div>
 </div></header>
-<nav><div class="w" role="tablist"><button role="tab" data-t="ops">Opérations</button><button role="tab" data-t="bilan">Bilan</button><button role="tab" data-t="cptes">Comptes</button></div></nav>
+<nav><div class="w" role="tablist"><button role="tab" data-t="ops">Opérations</button><button role="tab" data-t="courant">Comptes courants</button><button role="tab" data-t="epargne">Épargne</button><button role="tab" data-t="bilan">Bilan</button></div></nav>
 <p id="etat" class="w" role="status" style="padding-block:12px;margin-block:0">Chargement de vos comptes…</p>
 <style>
 main{padding-block:22px 110px}
@@ -73,7 +74,7 @@ h3{font-size:14px;color:var(--mut);margin:18px 0 0;font-weight:600}
 <div><h2>Opérations du mois</h2><div class="fil"><input id="q" type="search" aria-label="Rechercher" placeholder="Rechercher"><select id="fc" aria-label="Filtrer par compte"></select></div><div id="liste"></div></div>
 </section>
 <section id="bilan" class="cols" hidden><div><h2>Dépenses par catégorie</h2><div id="bo"></div></div><div><h2>Entrées par catégorie</h2><div id="bi"></div></div></section>
-<section id="cptes" class="cols" hidden><div id="lc"></div>
+<section id="cptes" class="cols" hidden><div><div id="lc"></div><h2 id="mvt"></h2><div id="lm"></div></div>
 <form id="g" autocomplete="off" style="align-self:start"><h2 id="gt">Ajouter un compte</h2>
 <label>Nom du compte<input id="gn" required maxlength="50"></label>
 <div class="two"><label>Titulaire<input id="go" maxlength="30"></label><label>Banque<input id="gb" maxlength="30"></label></div>
@@ -114,24 +115,28 @@ function kind(k){S.k=k;all('#seg button').forEach(b=>b.setAttribute('aria-presse
 function draw(){
  const L=ops(),m=L.filter(o=>o.date.slice(0,7)===S.ym),sum=k=>m.filter(o=>o.k===k).reduce((s,o)=>s+o.amt,0),I=sum('in'),O=sum('out');
  $('mois').textContent=loc(S.ym).toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
- all('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===S.tab));for(const t of['ops','bilan','cptes'])$(t).hidden=t!==S.tab;
+ all('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===S.tab));const K=S.tab==='epargne'?'epargne':'courant';$('ops').hidden=S.tab!=='ops';$('bilan').hidden=S.tab!=='bilan';$('cptes').hidden=!['courant','epargne'].includes(S.tab);
  $('ok').disabled=!ready()||!C.length;$('gok').disabled=!ready();
  if(!okC||!okM)return;
- $('solde').textContent=eur(C.filter(c=>c.kind==='courant').reduce((s,c)=>s+solde(c,L),0));
+ const som=k=>C.filter(c=>c.kind===k).reduce((s,c)=>s+solde(c,L),0),tc=som('courant'),te=som('epargne');$('solde').textContent=eur(tc+te);$('tc').textContent=eur(tc);$('te').textContent=eur(te);
  $('tin').textContent=eur(I);$('tout').textContent=eur(O);$('jg').style.width=(I?Math.min(100,O/I*100):O?100:0)+'%';
  $('reste').textContent=!I&&!O?'Aucune opération ce mois-ci':I>=O?'Il reste '+eur(I-O)+' sur les entrées du mois':'Dépenses supérieures aux entrées de '+eur(O-I);
  const grp=(k,l)=>{const x=C.filter(c=>c.kind===k);return x.length?`<optgroup label="${l}">${x.map(c=>`<option value="${esc(c.id)}">${esc(nom(c.id))}</option>`).join('')}</optgroup>`:''},opt=grp('courant','Comptes courants')+grp('epargne','Épargne');
  fill($('cpt'),opt);fill($('vers'),opt);fill($('fc'),'<option value="">Tous les comptes</option>'+opt);
  $('dl').innerHTML=[...new Set(L.map(o=>o.lib).filter(Boolean))].slice(-60).map(l=>`<option value="${esc(l)}">`).join('');
  const q=$('q').value.trim().toLowerCase(),a=$('fc').value,v=m.filter(o=>(!a||o.acc===a||o.to===a)&&(!q||(o.lib+' '+(o.cat||'')+' '+nom(o.acc)+' '+(o.amt/100).toFixed(2).replace('.',',')).toLowerCase().includes(q))).sort((x,y)=>y.date.localeCompare(x.date)||y.ts-x.ts);
- let d='';$('liste').innerHTML=v.map(o=>{const h=o.date!==d?`<h3>${loc(d=o.date).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})}${d>iso()?' (à venir)':''}</h3>`:'';
-  return h+`<button class="op" data-id="${esc(o.id)}"><b>${esc(o.lib||o.cat||'Virement')}</b><span class="num ${o.k==='in'?'in':''}">${o.k==='in'?'+':o.k==='out'?'−':''} ${eur(o.amt)}</span><span class="mut">${o.k==='vir'?esc(nom(o.acc))+' → '+esc(nom(o.to)):esc(o.cat)+', '+esc(nom(o.acc))}</span></button>`}).join('')||`<p class="mut">${!C.length?"Allez dans l'onglet Comptes pour restaurer votre sauvegarde ou créer un compte.":m.length?'Aucune opération ne correspond.':'Rien de noté ce mois-ci. Ajoutez votre première opération avec le formulaire.'}</p>`;
+ const rang=v=>{let d='';return v.map(o=>{const h=o.date!==d?`<h3>${loc(d=o.date).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})}${d>iso()?' (à venir)':''}</h3>`:'';
+  return h+`<button class="op" data-id="${esc(o.id)}"><b>${esc(o.lib||o.cat||'Virement')}</b><span class="num ${o.k==='in'?'in':''}">${o.k==='in'?'+':o.k==='out'?'−':''} ${eur(o.amt)}</span><span class="mut">${o.k==='vir'?esc(nom(o.acc))+' → '+esc(nom(o.to)):esc(o.cat)+', '+esc(nom(o.acc))}</span></button>`}).join('')},tri=v=>v.sort((x,y)=>y.date.localeCompare(x.date)||y.ts-x.ts);
+ $('liste').innerHTML=rang(v)||`<p class="mut">${!C.length?"Allez dans l'onglet Comptes courants pour restaurer votre sauvegarde ou créer un compte.":m.length?'Aucune opération ne correspond.':'Rien de noté ce mois-ci. Ajoutez votre première opération avec le formulaire.'}</p>`;
  const bars=(k,T)=>{const r={};m.filter(o=>o.k===k).forEach(o=>r[o.cat]=(r[o.cat]||0)+o.amt);const e=Object.entries(r).sort((x,y)=>y[1]-x[1]);return e.map(([c,n])=>`<div class="bar"><div><span>${esc(c)}</span><span class="num">${eur(n)} (${Math.round(n/T*100)} %)</span></div><p><i style="width:${n/e[0][1]*100}%"></i></p></div>`).join('')||'<p class="mut">Rien à afficher pour ce mois.</p>'};
  $('bo').innerHTML=bars('out',O);$('bi').innerHTML=bars('in',I);
- $('lc').innerHTML=[['courant','Comptes courants'],['epargne','Épargne']].map(([k,t])=>{const x=C.filter(c=>c.kind===k);return `<div style="margin-bottom:28px"><div class="top"><h2>${t}</h2><b class="num">${eur(x.reduce((s,c)=>s+solde(c,L),0))}</b></div>${x.map(c=>`<button class="op" data-id="${esc(c.id)}"><b>${esc(c.name)}</b><span class="num">${eur(solde(c,L))}</span><span class="mut">${esc([c.owner,c.bank].filter(Boolean).join(', '))}</span></button>`).join('')||'<p class="mut">Aucun compte.</p>'}</div>`}).join('')+'<p class="mut">Touchez un compte pour le modifier ou corriger son solde.</p>';
+ const X=C.filter(c=>c.kind===K),T=[...new Set(X.map(c=>c.owner||''))],tot=x=>x.reduce((s,c)=>s+solde(c,L),0);
+ $('lc').innerHTML=T.map(t=>{const x=X.filter(c=>(c.owner||'')===t);return `<div style="margin-bottom:26px"><div class="top"><h2>${esc(t||'Sans titulaire')}</h2><b class="num">${eur(tot(x))}</b></div>${x.map(c=>`<button class="op" data-id="${esc(c.id)}"><b>${esc(c.name)}</b><span class="num">${eur(solde(c,L))}</span><span class="mut">${esc(c.bank||'Touchez pour modifier')}</span></button>`).join('')}</div>`}).join('')+`<p class="mut" style="margin-bottom:26px">${X.length?'Touchez un compte pour le modifier ou corriger son solde.':'Aucun compte ici. Ajoutez le premier avec le formulaire.'}</p>`;
+ const J=new Set(X.map(c=>c.id));$('mvt').textContent='Mouvements de '+$('mois').textContent;
+ $('lm').innerHTML=rang(tri(m.filter(o=>J.has(o.acc)||J.has(o.to))))||'<p class="mut">Aucun mouvement ce mois-ci. Changez de mois avec les flèches en haut.</p>';
 }
-function clear(){S.ed=null;$('mt').value=$('lib').value='';$('dt').value=iso();touched=false;$('ok').textContent='Ajouter';$('edb').hidden=true}
-function gclear(){S.ged=null;$('g').reset();$('gt').textContent='Ajouter un compte';$('gok').textContent='Ajouter le compte';$('ged').hidden=true}
+function clear(){if(S.ed)$('cpt').selectedIndex=$('vers').selectedIndex=0;S.ed=null;$('mt').value=$('lib').value='';$('dt').value=iso();touched=false;$('ok').textContent='Ajouter';$('edb').hidden=true}
+function gclear(){S.ged=null;$('g').reset();$('gk').value=S.tab==='epargne'?'epargne':'courant';$('gt').textContent='Ajouter un compte';$('gok').textContent='Ajouter le compte';$('ged').hidden=true}
 $('seg').onclick=e=>e.target.dataset.k&&kind(e.target.dataset.k);
 $('dt').oninput=()=>touched=true;
 $('f').onsubmit=async e=>{e.preventDefault();if(!ready())return;const amt=parse($('mt').value),k=S.k;
@@ -141,7 +146,7 @@ $('f').onsubmit=async e=>{e.preventDefault();if(!ready())return;const amt=parse(
  const o={k,amt,lib:$('lib').value.trim(),cat:k==='vir'?'':$('cat').value,acc:$('cpt').value,to:k==='vir'?$('vers').value:'',date,ts:ed?ed.ts:Date.now()};
  $('ok').disabled=true;let r=await put(id,o,ym);if(r&&ed&&ed.date.slice(0,7)!==ym)r=await put(id,null,ed.date.slice(0,7));
  if(r){clear();S.ym=ym;const c=C.find(c=>c.id===o.acc);say(ed?'Opération modifiée.':c&&date<c.since?'Ajouté. Date antérieure au solde de départ : le solde ne change pas.':date>iso()?'Ajouté. Le solde changera à cette date.':'Opération ajoutée.')}draw()};
-$('liste').onclick=e=>{const b=e.target.closest('.op');if(!b)return;const o=ops().find(o=>o.id===b.dataset.id);if(!o)return;S.ed=o;kind(o.k);$('mt').value=(o.amt/100).toFixed(2).replace('.',',');$('lib').value=o.lib;if(o.cat)$('cat').value=o.cat;$('cpt').value=o.acc;$('vers').value=o.to;$('dt').value=o.date;$('ok').textContent='Enregistrer';$('edb').hidden=false;$('f').scrollIntoView({block:'start'})};
+$('liste').onclick=$('lm').onclick=e=>{const b=e.target.closest('.op');if(!b)return;const o=ops().find(o=>o.id===b.dataset.id);if(!o)return;if(S.tab!=='ops'){S.tab='ops';$('q').value=$('fc').value='';draw()}S.ed=o;kind(o.k);$('mt').value=(o.amt/100).toFixed(2).replace('.',',');$('lib').value=o.lib;if(o.cat)$('cat').value=o.cat;$('cpt').value=o.acc;$('vers').value=o.to;$('dt').value=o.date;$('ok').textContent='Enregistrer';$('edb').hidden=false;$('f').scrollIntoView({block:'start'})};
 $('ann').onclick=clear;
 $('sup').onclick=async()=>{const{id,...o}=S.ed,ym=o.date.slice(0,7);if(await put(id,null,ym)){clear();say('Opération supprimée.',()=>put(id,o,ym))}};
 $('lc').onclick=e=>{const b=e.target.closest('.op');if(!b)return;const c=C.find(c=>c.id===b.dataset.id);S.ged=c.id;$('gn').value=c.name;$('go').value=c.owner||'';$('gb').value=c.bank||'';$('gk').value=c.kind;$('gs').value=(solde(c,ops())/100).toFixed(2).replace('.',',');$('gt').textContent='Modifier le compte';$('gok').textContent='Enregistrer';$('ged').hidden=false;$('g').scrollIntoView({block:'start'})};
@@ -150,7 +155,7 @@ $('g').onsubmit=async e=>{e.preventDefault();if(!ready())return;const s=parse($(
  const c=C.find(c=>c.id===S.ged),d={name:$('gn').value.trim(),owner:$('go').value.trim(),bank:$('gb').value.trim(),kind:$('gk').value,start:c?c.start+s-solde(c,ops()):s,since:c?c.since:iso(),order:c?c.order:Date.now()};
  if(await save(()=>db.doc('comptes/'+(c?c.id:'c'+Date.now().toString(36))).set(d))){gclear();say('Compte enregistré.')}};
 $('gsup').onclick=async()=>{const c=C.find(c=>c.id===S.ged);if(ops().some(o=>o.acc===c.id||o.to===c.id)){say('Ce compte contient des opérations : supprimez-les ou déplacez-les avant.');return}const{id,...d}=c;if(await save(()=>db.doc('comptes/'+id).delete())){gclear();say('Compte supprimé.',()=>save(()=>db.doc('comptes/'+id).set(d)))}};
-all('nav button').forEach(b=>b.onclick=()=>{S.tab=b.dataset.t;draw()});
+all('nav button').forEach(b=>b.onclick=()=>{S.tab=b.dataset.t;gclear();draw()});
 const step=n=>{const d=loc(S.ym);d.setMonth(d.getMonth()+n);S.ym=iso(d).slice(0,7);draw()};$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
 $('q').oninput=$('fc').onchange=draw;
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(!touched&&!S.ed)$('dt').value=iso();draw()}});
@@ -158,10 +163,10 @@ const ids=['mt','lib','cat','cpt','vers','dt','gn','go','gb','gk','gs'];let pend
 const restore=()=>{if(pend&&C.length){for(const i of ids)if(pend.v[i]!=null)$(i).value=pend.v[i];pend=null}};
 async function start(d){
  kind('out');clear();
- if(d&&d.S){Object.assign(S,d.S);kind(S.k);touched=d.touched;pend=d;if(S.ed){$('ok').textContent='Enregistrer';$('edb').hidden=false}if(S.ged){$('gt').textContent='Modifier le compte';$('gok').textContent='Enregistrer';$('ged').hidden=false}}
+ if(d&&d.S){Object.assign(S,d.S);if(S.tab==='cptes')S.tab='courant';kind(S.k);touched=d.touched;pend=d;if(S.ed){$('ok').textContent='Enregistrer';$('edb').hidden=false}if(S.ged){$('gt').textContent='Modifier le compte';$('gok').textContent='Enregistrer';$('ged').hidden=false}}
  draw();
  const late=setTimeout(()=>{$('etat').hidden=false;$('etat').textContent='Vos comptes ne répondent pas encore. Vérifiez la connexion, la page continue d’essayer.'},10000);
- const fail=()=>{dead=true;clearTimeout(late);$('etat').hidden=false;$('etat').textContent='Les données de cet appareil sont illisibles ou la navigation privée les bloque. Restaurez une sauvegarde dans l’onglet Comptes.';draw()};
+ const fail=()=>{dead=true;clearTimeout(late);$('etat').hidden=false;$('etat').textContent='Les données de cet appareil sont illisibles ou la navigation privée les bloque. Restaurez une sauvegarde dans l’onglet Comptes courants.';draw()};
  db=local;if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
  const got=()=>{if(okC&&okM){clearTimeout(late);$('etat').hidden=true}draw();restore()};
  db.collection('comptes').onSnapshot(s=>{C=s.docs.map(x=>({...x.data(),id:x.id})).sort((a,b)=>a.order-b.order);if(!s.metadata.fromCache)okC=true;got()},fail);
